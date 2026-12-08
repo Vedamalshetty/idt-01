@@ -123,7 +123,7 @@ export default function App() {
   }) {
     return (
       <header className={compact ? "topbar compact" : "topbar"}>
-        {compact && <button className="icon-button menu-button" onClick={() => setMobileNav?.(!mobileNav)}><Menu size={20} /></button>}
+        {compact && <button className="icon-button menu-button" aria-label="Toggle navigation" aria-expanded={Boolean(mobileNav)} onClick={() => setMobileNav?.(!mobileNav)}><Menu size={20} /></button>}
         {!compact && <div className="brand" onClick={() => navigate("home")}><div className="brand-mark"><Leaf /></div><span>Agri<em>Connect</em></span></div>}
         {compact && <div className="page-title">{page === "admin" ? "Administration" : page.charAt(0).toUpperCase() + page.slice(1)}</div>}
         {!compact && <nav className="top-links">
@@ -161,6 +161,32 @@ export default function App() {
 
   function NavButton({ page, label, icon: Icon, current, navigate }: { page: Page; label: string; icon: typeof LayoutDashboard; current: Page; navigate: (p: Page) => void }) {
     return <button className={`nav-button ${current === page ? "active" : ""}`} onClick={() => navigate(page)}><Icon size={19} /><span>{label}</span></button>;
+  }
+
+  function MobileTabBar({ page, role, navigate }: { page: Page; role: Role; navigate: (p: Page) => void }) {
+    const tabs: { page: Page; label: string; icon: typeof LayoutDashboard }[] = role === "admin"
+      ? [
+          { page: "admin", label: "Overview", icon: LayoutDashboard },
+          { page: "market", label: "Listings", icon: Package },
+          { page: "schemes", label: "Schemes", icon: Building2 },
+          { page: "profile", label: "Profile", icon: UserRound },
+        ]
+      : [
+          { page: "dashboard", label: "Home", icon: LayoutDashboard },
+          { page: "prices", label: "Prices", icon: TrendingUp },
+          { page: "market", label: "Market", icon: Package },
+          { page: "schemes", label: "Schemes", icon: Building2 },
+          { page: "profile", label: "Profile", icon: UserRound },
+        ];
+    return (
+      <nav className="mobile-tab-bar" aria-label="Quick navigation">
+        {tabs.map(({ page: tabPage, label, icon: Icon }) => (
+          <button key={tabPage} className={page === tabPage ? "active" : ""} aria-current={page === tabPage ? "page" : undefined} onClick={() => navigate(tabPage)}>
+            <Icon size={19} /><span>{label}</span>
+          </button>
+        ))}
+      </nav>
+    );
   }
 
   function AuthModal({ mode, setMode, onClose, signIn }: { mode: "login" | "register"; setMode: (m: "login" | "register") => void; onClose: () => void; signIn: (r: Role) => void }) {
@@ -520,8 +546,12 @@ export default function App() {
 
   return (
     <div className="dashboard-shell">
+      {mobileNav && <button className="drawer-backdrop" aria-label="Close navigation" onClick={() => setMobileNav(false)} />}
       <aside className={`sidebar ${mobileNav ? "open" : ""}`}>
-        <div className="brand" onClick={() => navigate("home")}><div className="brand-mark"><Leaf /></div><span>Agri<em>Connect</em></span></div>
+        <div className="sidebar-brand-row">
+          <div className="brand" onClick={() => navigate("home")}><div className="brand-mark"><Leaf /></div><span>Agri<em>Connect</em></span></div>
+          <button className="drawer-close" aria-label="Close navigation" onClick={() => setMobileNav(false)}><X size={20} /></button>
+        </div>
         <nav>
           {role === "admin" ? (
             <>
@@ -558,6 +588,7 @@ export default function App() {
           {page === "admin" && <AdminPage />}
         </main>
       </div>
+      <MobileTabBar page={page} role={role} navigate={navigate} />
       {chatOpen && <AssistantPanel onClose={() => setChatOpen(false)} />}
     </div>
   );
