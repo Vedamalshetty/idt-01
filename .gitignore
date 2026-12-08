@@ -6,3 +6,4 @@ vite.config.d.ts
 server/data.json
 .env
 .env.*
+.vercel
