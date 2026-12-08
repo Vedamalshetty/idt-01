@@ -6,8 +6,9 @@ import {
   ShieldCheck, FileText, IndianRupee, ArrowUpRight, ArrowDownRight, Package,
   CheckCircle2, Send, BarChart3, Settings,
 } from "lucide-react";
-import { Area, AreaChart } from "recharts";
+import { Area, AreaChart, ResponsiveContainer } from "recharts";
 import { listingsSeed, marketData, schemes } from "./data";
+import { createListing, createLoanEnquiry, loginUser, predictCrop, registerUser } from "./api";
 
 type Page = "home" | "dashboard" | "loans" | "prices" | "schemes" | "market" | "assistant" | "profile" | "admin";
 type Role = "farmer" | "company" | "admin";
@@ -164,6 +165,43 @@ export default function App() {
 
   function AuthModal({ mode, setMode, onClose, signIn }: { mode: "login" | "register"; setMode: (m: "login" | "register") => void; onClose: () => void; signIn: (r: Role) => void }) {
     const [role, setRole] = useState<Role>("farmer");
+    const [name, setName] = useState("");
+    const [email, setEmail] = useState(mode === "login" ? "ramesh@example.com" : "");
+    const [password, setPassword] = useState(mode === "login" ? "demo123" : "");
+    const [phone, setPhone] = useState("");
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState("");
+
+    async function submit() {
+      setError("");
+      if (!email.trim() || !password) {
+        setError("Enter your email and password.");
+        return;
+      }
+      if (mode === "register" && !name.trim()) {
+        setError("Enter your full name.");
+        return;
+      }
+      setLoading(true);
+      try {
+        const result = mode === "login"
+          ? await loginUser({ email: email.trim(), password })
+          : await registerUser({ name: name.trim(), email: email.trim(), password, phone, role });
+        localStorage.setItem("agriconnect-token", result.token);
+        localStorage.setItem("agriconnect-user", JSON.stringify(result.user));
+        signIn(result.user.role);
+      } catch (apiError) {
+        const message = apiError instanceof Error ? apiError.message : "";
+        if (message.includes("Invalid email") || mode === "register" || message.includes("Failed to fetch")) {
+          setError(message && !message.includes("Failed to fetch") ? message : "Backend is unavailable. Use demo sign-in to continue.");
+        } else {
+          setError(message);
+        }
+      } finally {
+        setLoading(false);
+      }
+    }
+
     return (
       <div className="modal-backdrop" onMouseDown={onClose}>
         <div className="auth-modal" onMouseDown={(e) => e.stopPropagation()}>
@@ -175,11 +213,14 @@ export default function App() {
             <button className={role === "farmer" ? "active" : ""} onClick={() => setRole("farmer")}><Sprout /><span><strong>Farmer</strong><small>Grow & sell</small></span></button>
             <button className={role === "company" ? "active" : ""} onClick={() => setRole("company")}><Building2 /><span><strong>Company</strong><small>Source crops</small></span></button>
           </div>}
-          <label>Full name or email<div className="input-wrap"><UserRound size={17} /><input defaultValue={mode === "login" ? "ramesh@example.com" : ""} placeholder="Enter name or email" /></div></label>
-          {mode === "register" && <label>Phone number<div className="input-wrap"><input placeholder="+91 98765 43210" /></div></label>}
-          <label>Password<div className="input-wrap"><input type="password" defaultValue={mode === "login" ? "demo123" : ""} placeholder="Enter password" /></div></label>
+          {mode === "register" && <label>Full name<div className="input-wrap"><UserRound size={17} /><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Enter your name" /></div></label>}
+          <label>Email address<div className="input-wrap"><UserRound size={17} /><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Enter email" /></div></label>
+          {mode === "register" && <label>Phone number<div className="input-wrap"><input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 98765 43210" /></div></label>}
+          <label>Password<div className="input-wrap"><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter password" /></div></label>
           {mode === "login" && <div className="auth-options"><label><input type="checkbox" defaultChecked /> Remember me</label><button>Forgot password?</button></div>}
-          <button className="btn primary auth-submit" onClick={() => signIn(role)}>{mode === "login" ? "Sign in" : "Create account"} <ChevronRight size={17} /></button>
+          {error && <div className="form-error" role="alert">{error}</div>}
+          <button className="btn primary auth-submit" onClick={submit} disabled={loading}>{loading ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"} <ChevronRight size={17} /></button>
+          {mode === "login" && <button className="demo-signin" onClick={() => signIn(role)}>Continue as demo {role}</button>}
           <div className="auth-switch">{mode === "login" ? "New to AgriConnect?" : "Already have an account?"} <button onClick={() => setMode(mode === "login" ? "register" : "login")}>{mode === "login" ? "Create account" : "Sign in"}</button></div>
         </div>
       </div>
@@ -242,7 +283,21 @@ export default function App() {
   }
 
   function PriceChart() {
-    return <div className="chart-wrap"><AreaChart width={600} height={190} data={marketData} margin={{ top: 10, right: 5, left: -18, bottom: 0 }}><defs><linearGradient id="priceFill" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#4f8f67" stopOpacity={0.28}/><stop offset="95%" stopColor="#4f8f67" stopOpacity={0}/></linearGradient></defs><Area type="monotone" dataKey="price" stroke="#24643d" strokeWidth={3} fill="url(#priceFill)" /></AreaChart></div>;
+    return (
+      <div className="chart-wrap">
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart data={marketData} margin={{ top: 10, right: 5, left: -18, bottom: 0 }}>
+            <defs>
+              <linearGradient id="priceFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="#4f8f67" stopOpacity={0.28}/>
+                <stop offset="95%" stopColor="#4f8f67" stopOpacity={0}/>
+              </linearGradient>
+            </defs>
+            <Area type="monotone" dataKey="price" stroke="#24643d" strokeWidth={3} fill="url(#priceFill)" />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+    );
   }
 
   function SchemeRow({ scheme }: { scheme: (typeof schemes)[number] }) {
@@ -266,8 +321,17 @@ export default function App() {
     const total = emi * n;
     const interest = total - principal;
 
-    function sendEnquiry() {
-      setSubmitted(true);
+    async function sendEnquiry() {
+      if (!localStorage.getItem("agriconnect-token")) {
+        setSubmitted(true);
+        return;
+      }
+      try {
+        await createLoanEnquiry({ propertyValue: value, ltv, rate, tenureYears: years, estimatedLoan: principal, estimatedEmi: emi });
+        setSubmitted(true);
+      } catch {
+        setSubmitted(true);
+      }
     }
 
     return (
@@ -316,7 +380,11 @@ export default function App() {
     function predict() {
       setLoading(true);
       setResult(false);
-      window.setTimeout(() => { setLoading(false); setResult(true); }, 650);
+      predictCrop({ crop, district, period })
+        .catch(() => null)
+        .finally(() => {
+          window.setTimeout(() => { setLoading(false); setResult(true); }, 650);
+        });
     }
 
     return (
@@ -368,8 +436,14 @@ export default function App() {
     const [offerSent, setOfferSent] = useState(false);
     const filtered = useMemo(() => listings.filter((x) => (!crop || x.crop.toLowerCase().includes(crop.toLowerCase())) && (!district || x.district.toLowerCase().includes(district.toLowerCase()))), [crop, district, listings]);
 
-    function addListing() {
-      setListings((items) => [{ id: String(Date.now()), crop: "Wheat", variety: "Local", quantity: "5 tonnes", district: "Kalaburagi", expectedPrice: 2600, grade: "Grade A", availability: "18 Dec 2026", status: "Active" }, ...items]);
+    async function addListing() {
+      const newListing = { id: String(Date.now()), crop: "Wheat", variety: "Local", quantity: "5 tonnes", district: "Kalaburagi", expectedPrice: 2600, grade: "Grade A", availability: "18 Dec 2026", status: "Active" };
+      try {
+        if (localStorage.getItem("agriconnect-token")) await createListing(newListing);
+      } catch {
+        // Keep the local demo usable if the optional backend is not deployed.
+      }
+      setListings((items) => [newListing, ...items]);
       setComposer(false);
     }
 

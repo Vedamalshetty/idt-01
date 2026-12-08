@@ -10,13 +10,22 @@ const PORT = process.env.PORT || 4000;
 const JWT_SECRET = process.env.JWT_SECRET || "development-only-change-this";
 const dataFile = path.resolve("server/data.json");
 
-app.use(cors({ origin: true, credentials: true }));
+app.use(cors({ origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(",") : true, credentials: true }));
 app.use(express.json({ limit: "2mb" }));
 
 function readData() {
   if (!fs.existsSync(dataFile)) {
     fs.mkdirSync(path.dirname(dataFile), { recursive: true });
-    fs.writeFileSync(dataFile, JSON.stringify({ users: [], listings: [], loanEnquiries: [], offers: [], notifications: [] }, null, 2));
+    fs.writeFileSync(dataFile, JSON.stringify({
+      users: [],
+      listings: [
+        { id: "seed-redgram", crop: "Red Gram", variety: "BRG-2", quantity: "12 tonnes", district: "Kalaburagi", expectedPrice: 7200, grade: "Grade A", availability: "15 Dec 2026", status: "Active" },
+        { id: "seed-maize", crop: "Maize", variety: "Hybrid", quantity: "8 tonnes", district: "Belagavi", expectedPrice: 2380, grade: "Grade A", availability: "20 Dec 2026", status: "Active" },
+      ],
+      loanEnquiries: [],
+      offers: [],
+      notifications: [],
+    }, null, 2));
   }
   return JSON.parse(fs.readFileSync(dataFile, "utf8"));
 }
@@ -37,6 +46,26 @@ function auth(req, res, next) {
 }
 
 app.get("/api/health", (_, res) => res.json({ status: "ok" }));
+
+app.post("/api/predict", (req, res) => {
+  const { crop = "Crop", district = "District", period = "7 days" } = req.body;
+  if (!String(crop).trim()) return res.status(400).json({ message: "Crop is required" });
+  const basePrices = { "Red Gram": 7120, Maize: 2380, Cotton: 7650, Paddy: 2180, Soybean: 4650, Onion: 3200 };
+  const base = basePrices[crop] || 2500;
+  const periodFactor = period === "30 days" ? 1.028 : period === "15 days" ? 1.018 : 1.024;
+  const predicted = Math.round(base * periodFactor);
+  res.json({
+    crop,
+    district,
+    period,
+    currentPrice: base,
+    predictedPrice: predicted,
+    changePercent: ((predicted - base) / base * 100).toFixed(1),
+    range: [Math.round(predicted * 0.98), Math.round(predicted * 1.025)],
+    source: "Demonstration estimate",
+    timestamp: new Date().toISOString(),
+  });
+});
 
 app.post("/api/auth/register", async (req, res) => {
   const { name, email, password, role = "farmer", phone = "" } = req.body;

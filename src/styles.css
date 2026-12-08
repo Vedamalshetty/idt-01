@@ -5,6 +5,8 @@
 body { margin:0; min-width:320px; }
 button,input,select { font:inherit; }
 button { cursor:pointer; }
+.form-error { color:#9c3f32; background:#fff1ed; border:1px solid #f3ccc3; border-radius:8px; padding:9px 10px; margin:8px 0; font-size:11px; }
+.demo-signin { width:100%; border:0; background:transparent; color:#6f7b73; font-size:11px; margin-top:8px; }
 .app-shell { min-height:100vh; background:#fff; }
 .topbar { height:76px; display:flex; align-items:center; gap:36px; padding:0 5.5%; border-bottom:1px solid #edf0ea; background:rgba(255,255,255,.96); position:relative; z-index:20; }
 .brand { display:flex; align-items:center; gap:9px; cursor:pointer; color:var(--ink); font-family:"Manrope"; font-size:21px; font-weight:800; white-space:nowrap; }
